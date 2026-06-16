@@ -1,0 +1,154 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  email         String   @unique
+  password_hash String   @db.VarChar(255)
+  display_name  String   @db.VarChar(100)
+  avatar_url    String   @db.VarChar(500)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @default(now())
+
+  refreshTokens     RefreshToken[]
+  documents         Document[]
+  aiSessions        AiSession[]
+  aiRequests        AiRequest[]
+  userStyleProfiles UserStyleProfile[]
+  templates         Template[]
+
+  tags Tag[]
+}
+
+model RefreshToken {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  token_hash String   @db.VarChar(255)
+  device     String   @db.VarChar(100)
+  expires_at DateTime
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+}
+
+model Document {
+  id           Int      @id @default(autoincrement())
+  user_id      Int
+  title        String   @db.VarChar(255)
+  content      String   @db.Text()
+  content_type String   @db.VarChar(20)
+  word_count   Int      @default(0) @db.Integer()
+  is_archived  Boolean  @default(false) @db.Boolean()
+  created_at   DateTime @default(now())
+  updated_at   DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+
+  documentVersions DocumentVersion[]
+  aiSessions       AiSession[]
+}
+
+model DocumentVersion {
+  id          Int      @id @default(autoincrement())
+  document_id Int
+  content     String   @db.Text()
+  version_num Int      @db.Integer()
+  created_at  DateTime @default(now())
+
+  document Document @relation(fields: [document_id], references: [id])
+}
+
+model AiSession {
+  id          Int      @id @default(autoincrement())
+  document_id Int
+  user_id     Int
+  messages    Json     @db.JsonB()
+  created_at  DateTime @default(now())
+  updated_at  DateTime @default(now())
+
+  document Document @relation(fields: [document_id], references: [id])
+  user     User     @relation(fields: [user_id], references: [id])
+
+  aiRequests AiRequest[]
+}
+
+model AiRequest {
+  id                Int      @id @default(autoincrement())
+  user_id           Int
+  session_id        Int
+  action            String   @db.VarChar(50)
+  model             String   @db.VarChar(50)
+  prompt_tokens     Int      @db.Integer()
+  completion_tokens Int      @db.Integer()
+  total_tokens      Int      @db.Integer()
+  cost_euro         Float    @db.Real()
+  latency_ms        Int      @db.Integer()
+  created_at        DateTime @default(now())
+
+  user    User      @relation(fields: [user_id], references: [id])
+  session AiSession @relation(fields: [session_id], references: [id])
+}
+
+model TokenBudget {
+  user_id Int
+  month   DateTime @db.Date()
+  used    Int      @default(0) @db.Integer()
+  budget  Int      @default(50000) @db.Integer()
+
+  @@id([user_id, month])
+}
+
+model UserStyleProfile {
+  user_id       Int      @id
+  style_summary String   @db.Text()
+  sample_texts  Json     @db.JsonB()
+  last_analyzed DateTime @db.Timestamp()
+  updated_at    DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+}
+
+model Template {
+  id          Int      @id @default(autoincrement())
+  user_id     Int
+  title       String   @db.VarChar(255)
+  description String   @db.Text()
+  content     String   @db.Text()
+  variables   Json     @db.JsonB()
+  is_public   Boolean  @default(false)
+  uses_count  Int      @default(0) @db.Integer()
+  created_at  DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+}
+
+model Tag {
+  id      Int    @id @default(autoincrement())
+  user_id Int
+  name    String @db.VarChar(50)
+  color   String @db.VarChar(7)
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@unique([user_id, name])
+}
+
+model DocumentTag {
+  document_id Int
+  tag_id      Int
+
+  @@id([document_id, tag_id])
+}
